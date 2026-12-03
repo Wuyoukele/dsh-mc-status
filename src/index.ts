@@ -1,0 +1,101 @@
+// dsh-mc-status — a `defineTool` tool plugin.
+//
+// 让 DSH 里的模型能回答「我的 Minecraft 服务器开着吗」「现在多少人在线」。
+// 工具只做只读的 Server List Ping 查询：不登录、不改动服务器、不碰存档。
+//
+// ── Pitfalls this file already guards against ─────────────────────────────
+// 1. `@deepseek-ai/dsh-tools` is pinned to the `next`-tag version in
+//    package.json — npm's `latest` tag is a STALE 0.0.1-rc.1. Never run a bare
+//    `npm i @deepseek-ai/dsh-tools` over it.
+// 2. Registration is an EFFECT: `ctx.tools.register()` returns a disposer and
+//    auto-attaches it to this plugin's fiber, so unloading unregisters the tool.
+// 3. Load order = service dependencies (`inject`), never file order.
+// 4. Pure ESM (`"type": "module"`); `@deepseek-ai/cordis` is types-only here
+//    (`import type` is erased at compile — the host hands you `ctx` at runtime).
+// 5. An object output schema MUST declare `additionalProperties` explicitly.
+//    Marking each property `required: true` keeps `value` non-optional so
+//    `render`/`presentationMeta` type-check cleanly. execute() therefore
+//    always returns every field (see toToolResult() — offline fields fall back
+//    to '', 0, [] or false instead of undefined).
+//
+import type { Context } from '@deepseek-ai/cordis'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import { pingMinecraftServer, toToolResult } from './mcstatus.js'
+
+// Plugin display name, shown in loader diagnostics.
+export const name = 'wuyoukele-mc-status'
+
+// Wait until the host's tool registry (`ctx.tools`) is ready before running.
+export const inject = ['tools']
+
+export function apply(ctx: Context) {
+  ctx.tools.register(defineTool({
+    // The name the model uses to call this tool.
+    name: 'mc_server_status',
+    // What the model sees — keep it task-relevant.
+    description:
+      '查询一个 Minecraft Java 版服务器的实时状态：是否在线、版本号、MOTD（服务器介绍）、在线玩家数/上限、在线玩家列表（sample）和延迟。用来回答“服务器开着吗”“现在多少人在线”这类问题。只做只读的状态查询，不登录、不改动服务器；支持 _minecraft._tcp SRV 解析。',
+
+    // Parameter schema: the model's JSON arguments are validated against this
+    // BEFORE execute() runs, and `args` is typed from it. A field with
+    // `required: true` is mandatory; a bare field is optional.
+    parameters: {
+      host: {
+        type: 'string',
+        required: true,
+        description: '服务器地址（域名或 IP，如 mc.example.com 或 1.2.3.4），不要带端口。',
+      },
+      port: {
+        type: 'integer',
+        description: '端口，默认 25565。',
+      },
+      timeoutMs: {
+        type: 'integer',
+        description: '超时毫秒数，默认 5000（1000–10000）。',
+      },
+    },
+
+    output: {
+      // Canonical JSON return value. Objects MUST set `additionalProperties`;
+      // `required: true` marks every returned field (execute() always returns
+      // them), which also makes `value` non-optional in render().
+      schema: {
+        type: 'object',
+        properties: {
+          online: { type: 'boolean', required: true, description: '服务器是否在线。' },
+          host: { type: 'string', required: true, description: '查询的地址（原样返回）。' },
+          port: { type: 'integer', required: true, description: '查询的端口。' },
+          latencyMs: { type: 'integer', required: true, description: '建连到拿到状态响应的耗时（毫秒）。' },
+          pingMs: { type: 'integer', required: true, description: 'ping/pong 往返耗时（毫秒）。' },
+          version: { type: 'string', required: true, description: '服务器版本，如 1.20.1；离线时为空字符串。' },
+          protocol: { type: 'integer', required: true, description: '服务器协议号；离线时为 0。' },
+          playersOnline: { type: 'integer', required: true, description: '当前在线玩家数；离线时为 0。' },
+          playersMax: { type: 'integer', required: true, description: '玩家上限；离线时为 0。' },
+          playersSample: { type: 'array', items: { type: 'string' }, required: true, description: '在线玩家名列表（服务器只给一部分 sample）。' },
+          motd: { type: 'string', required: true, description: '服务器 MOTD 纯文本（已去掉颜色码）；离线时为空字符串。' },
+          hasFavicon: { type: 'boolean', required: true, description: '服务器是否提供了图标。' },
+          error: { type: 'string', required: true, description: '失败原因；在线时为空字符串。' },
+        },
+        additionalProperties: false,
+      },
+      // render() projects the canonical value into model-facing content blocks.
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    },
+
+    // execute() returns ONLY the canonical value declared by output.schema.
+    // args is typed from the parameter schema: { host: string, port?: number, timeoutMs?: number }.
+    async execute(args) {
+      const status = await pingMinecraftServer(
+        args.host,
+        args.port ?? 25565,
+        args.timeoutMs ?? 5000,
+      )
+      return toToolResult(status)
+    },
+  }))
+
+  // Self-check (spike-proven): confirm the tool actually landed in the registry.
+  console.log(
+    `[wuyoukele-mc-status] registered "mc_server_status" — listed=${ctx.tools.get('mc_server_status') !== undefined}`,
+  )
+}

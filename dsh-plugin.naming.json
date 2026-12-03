@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "policy": "dsh-plugin-naming/v1",
+  "plugin": {
+    "namespace": "wuyoukele",
+    "name": "mc-status",
+    "coordinate": "wuyoukele/mc-status",
+    "packageName": "dsh-mc-status"
+  },
+  "names": {
+    "pluginNames": [
+      "wuyoukele-mc-status"
+    ],
+    "loaderIds": [
+      "wuyoukele-mc-status"
+    ],
+    "services": [],
+    "tools": [
+      "mc_server_status"
+    ],
+    "commands": [],
+    "skills": [],
+    "skillProviders": [],
+    "events": [],
+    "settingsNamespaces": [],
+    "routes": []
+  }
+}

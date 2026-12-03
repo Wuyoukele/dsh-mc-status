@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>dsh-mc-status — 演示</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d1117; color: #e6edf3; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; padding: 36px 40px; }
+  h1 { font-size: 30px; margin-bottom: 6px; }
+  h1 span { color: #7ee787; }
+  .sub { color: #8b949e; font-size: 15px; margin-bottom: 26px; }
+  h2 { font-size: 17px; color: #79c0ff; margin: 24px 0 10px; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 16px 18px; }
+  .qa { font-size: 15px; line-height: 1.7; }
+  .qa .q { color: #e6edf3; }
+  .qa .q b { color: #ffa657; }
+  .qa .a { color: #8b949e; }
+  pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+  .json .k { color: #79c0ff; }
+  .json .s { color: #a5d6ff; }
+  .json .n { color: #ff7b72; }
+  .json .b { color: #7ee787; }
+  ul { list-style: none; font-size: 14px; line-height: 2; }
+  ul li::before { content: "✓ "; color: #7ee787; font-weight: bold; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13.5px; line-height: 1.7; color: #e6edf3; }
+  .mono .ok { color: #7ee787; }
+  .note { color: #8b949e; font-size: 13px; margin-top: 22px; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <h1>dsh-mc-status <span>· DSH 插件</span></h1>
+  <p class="sub">让 DSH 里的模型能查 Minecraft Java 版服务器的实时状态：在线吗？什么版本？多少人在线？</p>
+
+  <h2>问一句，工具这样回（对本地 mock 服务器的实测返回）</h2>
+  <div class="card qa">
+    <p class="q"><b>你：</b>我的 MC 服务器现在多少人在线？</p>
+    <p class="a">模型调用 mc_server_status →</p>
+  </div>
+  <div class="card" style="margin-top:10px;">
+<pre class="json">{
+  <span class="k">"online"</span>: <span class="b">true</span>,
+  <span class="k">"host"</span>: <span class="s">"127.0.0.1"</span>,
+  <span class="k">"port"</span>: <span class="n">39993</span>,
+  <span class="k">"latencyMs"</span>: <span class="n">10</span>,
+  <span class="k">"pingMs"</span>: <span class="n">0</span>,
+  <span class="k">"version"</span>: <span class="s">"1.20.1"</span>,
+  <span class="k">"protocol"</span>: <span class="n">763</span>,
+  <span class="k">"playersOnline"</span>: <span class="n">2</span>,
+  <span class="k">"playersMax"</span>: <span class="n">20</span>,
+  <span class="k">"playersSample"</span>: [<span class="s">"Steve"</span>, <span class="s">"Alex"</span>],
+  <span class="k">"motd"</span>: <span class="s">"欢迎来到 测试服务器"</span>,
+  <span class="k">"hasFavicon"</span>: <span class="b">true</span>,
+  <span class="k">"error"</span>: <span class="s">""</span>
+}</pre>
+  </div>
+
+  <h2>测试：13 / 13 通过</h2>
+  <div class="card">
+    <ul>
+      <li>协议：VarInt 编解码、MOTD 展平与颜色码清理</li>
+      <li>Mock 服务器：在线查询（版本 / 玩家 / MOTD / 延迟全对）</li>
+      <li>离线：关掉的端口 → online:false + connection_refused</li>
+      <li>超时：只接不回的服务器 → 1000ms 超时</li>
+      <li>坏响应：无效 JSON → invalid_response</li>
+      <li>输入校验：空地址、带空格地址、非法端口、非法超时全部拒绝</li>
+      <li>插件接线：桩 ctx 加载编译产物，工具注册成功，execute() 实测通过</li>
+    </ul>
+  </div>
+
+  <h2>装进真实 DSH 验证</h2>
+  <div class="card mono">
+    <div>$ dsh plugin --profile verify-mc-status add ./dsh-mc-status</div>
+    <div><span class="ok">✔ 已装进临时 profile</span></div>
+    <div>$ dsh --profile verify-mc-status --dump-config | grep mc-status</div>
+    <div># == dsh-mc-status</div>
+    <div>- id: wuyoukele-mc-status</div>
+    <div>  name: dsh-mc-status</div>
+    <div>$ dsh --profile verify-mc-status web</div>
+    <div><span class="ok">[wuyoukele-mc-status] registered "mc_server_status" — listed=true</span></div>
+  </div>
+
+  <p class="note">零第三方依赖 · 不需要任何 API key · 只读查询，不登录、不改服务器 · MIT 开源<br>
+  模型真正调用工具的端到端需 DEEPSEEK_API_KEY，未测；无 key 能验证到加载与注册这一步。</p>
+</body>
+</html>

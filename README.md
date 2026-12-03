@@ -54,10 +54,6 @@ dsh plugin --profile web add github:Wuyoukele/dsh-mc-status
 - 默认端口时会先查 `_minecraft._tcp.<host>` 的 SRV 记录（很多服务器用 SRV 指到真实地址），查不到就直连。
 - MOTD 可能是字符串或聊天组件对象，插件会展平成纯文本并去掉 `§` 颜色码；服务器图标（favicon）只返回「有没有」，不回传图片数据。
 
-## 支持作者
-
-- 爱发电：作者的爱发电主页链接待补充（注册后填在这里）。
-
 ## 声明
 
 - 本插件为原创作品，与 Mojang、Microsoft、DeepSeek 均无隶属关系。Minecraft 是 Mojang Synergies AB 的商标。

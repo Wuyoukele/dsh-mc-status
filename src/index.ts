@@ -21,6 +21,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { pingMinecraftServer, toToolResult } from './mcstatus.js'
+import { pingBedrockServer, toBedrockToolResult } from './bedrock.js'
 
 // Plugin display name, shown in loader diagnostics.
 export const name = 'wuyoukele-mc-status'
@@ -94,8 +95,62 @@ export function apply(ctx: Context) {
     },
   }))
 
-  // Self-check (spike-proven): confirm the tool actually landed in the registry.
+  ctx.tools.register(defineTool({
+    name: 'mc_bedrock_status',
+    description:
+      '查询一个 Minecraft 基岩版（Bedrock，手机/主机/Win10 版）服务器的实时状态：是否在线、版本号、MOTD、在线玩家数/上限、世界名、游戏模式和延迟。走 RakNet Unconnected Ping（UDP，默认端口 19132），只做只读查询，不登录、不改动服务器。注意：新版 Bedrock 部分服务器只走 NetherNet，这类服务器查不到、会报 timeout。',
+
+    parameters: {
+      host: {
+        type: 'string',
+        required: true,
+        description: '服务器地址（域名或 IP，如 play.example.com），不要带端口。',
+      },
+      port: {
+        type: 'integer',
+        description: 'UDP 端口，默认 19132。',
+      },
+      timeoutMs: {
+        type: 'integer',
+        description: '超时毫秒数，默认 5000（1000–10000）。',
+      },
+    },
+
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          online: { type: 'boolean', required: true, description: '服务器是否在线。' },
+          host: { type: 'string', required: true, description: '查询的地址（原样返回）。' },
+          port: { type: 'integer', required: true, description: '查询的端口。' },
+          latencyMs: { type: 'integer', required: true, description: '发出 ping 到收到 pong 的耗时（毫秒）。' },
+          motd: { type: 'string', required: true, description: '服务器 MOTD 纯文本（已去掉颜色码）；离线时为空字符串。' },
+          protocol: { type: 'integer', required: true, description: '服务器协议号；离线时为 0。' },
+          version: { type: 'string', required: true, description: '服务器版本，如 1.21.44；离线时为空字符串。' },
+          playersOnline: { type: 'integer', required: true, description: '当前在线玩家数；离线时为 0。' },
+          playersMax: { type: 'integer', required: true, description: '玩家上限；离线时为 0。' },
+          levelName: { type: 'string', required: true, description: '世界名；离线时为空字符串。' },
+          gamemode: { type: 'string', required: true, description: '游戏模式，如 Survival；离线时为空字符串。' },
+          error: { type: 'string', required: true, description: '失败原因；在线时为空字符串。' },
+        },
+        additionalProperties: false,
+      },
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    },
+
+    async execute(args) {
+      const status = await pingBedrockServer(
+        args.host,
+        args.port ?? 19132,
+        args.timeoutMs ?? 5000,
+      )
+      return toBedrockToolResult(status)
+    },
+  }))
+
+  // Self-check (spike-proven): confirm the tools actually landed in the registry.
   console.log(
-    `[wuyoukele-mc-status] registered "mc_server_status" — listed=${ctx.tools.get('mc_server_status') !== undefined}`,
+    `[wuyoukele-mc-status] registered "mc_server_status" — listed=${ctx.tools.get('mc_server_status') !== undefined}; ` +
+    `registered "mc_bedrock_status" — listed=${ctx.tools.get('mc_bedrock_status') !== undefined}`,
   )
 }

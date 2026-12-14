@@ -44,6 +44,16 @@ test('apply() registers mc_server_status', () => {
   assert.equal(Object.keys(tool.output.schema.properties).length, 13);
 });
 
+test('apply() registers mc_bedrock_status', () => {
+  const ctx = makeStubCtx();
+  apply(ctx);
+  const tool = ctx.registered.get('mc_bedrock_status');
+  assert.ok(tool, 'tool should be registered');
+  assert.match(tool.description, /Bedrock/);
+  assert.ok(tool.parameters.properties.host, 'host parameter should exist');
+  assert.equal(Object.keys(tool.output.schema.properties).length, 12);
+});
+
 test('execute() queries a mock server and returns the strict shape', async () => {
   const mock = await startMockServer();
   try {

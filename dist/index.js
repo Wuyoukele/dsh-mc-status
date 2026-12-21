@@ -1,6 +1,7 @@
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { pingMinecraftServer, toToolResult } from './mcstatus.js';
 import { pingBedrockServer, toBedrockToolResult } from './bedrock.js';
+import { renderStatusCard, renderStatusMarkdown } from './card.js';
 // Plugin display name, shown in loader diagnostics.
 export const name = 'wuyoukele-mc-status';
 // Wait until the host's tool registry (`ctx.tools`) is ready before running.
@@ -106,7 +107,91 @@ export function apply(ctx) {
             return toBedrockToolResult(status);
         },
     }));
+    ctx.tools.register(defineTool({
+        name: 'mc_status_card',
+        description: '查询一个 Minecraft 服务器（Java 或基岩版 Bedrock）并生成一张可分享的状态卡片：返回 SVG 图片源码和 Markdown 摘要（在线状态、版本、MOTD、玩家数、延迟）。适合把服务器状态发到群里、论坛或 README。只做只读查询，不登录、不改动服务器。',
+        parameters: {
+            host: {
+                type: 'string',
+                required: true,
+                description: '服务器地址（域名或 IP），不要带端口。',
+            },
+            edition: {
+                type: 'string',
+                description: '版本：java（默认）或 bedrock。',
+            },
+            port: {
+                type: 'integer',
+                description: '端口，Java 默认 25565，Bedrock 默认 19132。',
+            },
+            timeoutMs: {
+                type: 'integer',
+                description: '超时毫秒数，默认 5000（1000–10000）。',
+            },
+            title: {
+                type: 'string',
+                description: '卡片标题，默认用服务器地址。',
+            },
+        },
+        output: {
+            schema: {
+                type: 'object',
+                properties: {
+                    online: { type: 'boolean', required: true, description: '服务器是否在线。' },
+                    edition: { type: 'string', required: true, description: 'java 或 bedrock。' },
+                    host: { type: 'string', required: true, description: '查询的地址（原样返回）。' },
+                    port: { type: 'integer', required: true, description: '查询的端口。' },
+                    version: { type: 'string', required: true, description: '服务器版本；离线时为空字符串。' },
+                    motd: { type: 'string', required: true, description: '服务器 MOTD 纯文本；离线时为空字符串。' },
+                    playersOnline: { type: 'integer', required: true, description: '当前在线玩家数；离线时为 0。' },
+                    playersMax: { type: 'integer', required: true, description: '玩家上限；离线时为 0。' },
+                    latencyMs: { type: 'integer', required: true, description: '查询耗时（毫秒）；离线时为 0。' },
+                    svg: { type: 'string', required: true, description: '640×180 状态卡片的 SVG 源码，可直接存为 .svg 文件分享。' },
+                    markdown: { type: 'string', required: true, description: '可直接粘贴到群聊/论坛的 Markdown 状态摘要。' },
+                    error: { type: 'string', required: true, description: '失败原因；在线时为空字符串。' },
+                },
+                additionalProperties: false,
+            },
+            render: (_args, value) => [{ type: 'text', text: `${value.markdown}\n\n\`\`\`svg\n${value.svg}\n\`\`\`` }],
+        },
+        async execute(args) {
+            const edition = args.edition === 'bedrock' ? 'bedrock' : 'java';
+            const port = args.port ?? (edition === 'bedrock' ? 19132 : 25565);
+            const timeoutMs = args.timeoutMs ?? 5000;
+            const status = edition === 'bedrock'
+                ? await pingBedrockServer(args.host, port, timeoutMs)
+                : await pingMinecraftServer(args.host, port, timeoutMs);
+            const cardInput = {
+                edition,
+                online: status.online,
+                host: status.host,
+                port: status.port,
+                version: status.version,
+                motd: status.motd,
+                playersOnline: status.playersOnline,
+                playersMax: status.playersMax,
+                latencyMs: status.latencyMs,
+                error: status.error,
+                title: args.title,
+            };
+            return {
+                online: status.online,
+                edition,
+                host: status.host,
+                port: status.port,
+                version: status.version ?? '',
+                motd: status.motd ?? '',
+                playersOnline: status.playersOnline ?? 0,
+                playersMax: status.playersMax ?? 0,
+                latencyMs: Math.round(status.latencyMs ?? 0),
+                svg: renderStatusCard(cardInput),
+                markdown: renderStatusMarkdown(cardInput),
+                error: status.error ?? '',
+            };
+        },
+    }));
     // Self-check (spike-proven): confirm the tools actually landed in the registry.
     console.log(`[wuyoukele-mc-status] registered "mc_server_status" — listed=${ctx.tools.get('mc_server_status') !== undefined}; ` +
-        `registered "mc_bedrock_status" — listed=${ctx.tools.get('mc_bedrock_status') !== undefined}`);
+        `registered "mc_bedrock_status" — listed=${ctx.tools.get('mc_bedrock_status') !== undefined}; ` +
+        `registered "mc_status_card" — listed=${ctx.tools.get('mc_status_card') !== undefined}`);
 }

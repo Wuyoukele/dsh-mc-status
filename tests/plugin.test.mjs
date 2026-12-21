@@ -54,6 +54,26 @@ test('apply() registers mc_bedrock_status', () => {
   assert.equal(Object.keys(tool.output.schema.properties).length, 12);
 });
 
+test('apply() registers mc_status_card and execute() renders an SVG card', async () => {
+  const mock = await startMockServer();
+  try {
+    const ctx = makeStubCtx();
+    apply(ctx);
+    const tool = ctx.registered.get('mc_status_card');
+    assert.ok(tool, 'tool should be registered');
+    assert.equal(Object.keys(tool.output.schema.properties).length, 12);
+    const result = await tool.execute({ host: '127.0.0.1', port: mock.address().port, title: '测试服' });
+    assert.equal(result.online, true);
+    assert.equal(result.edition, 'java');
+    assert.match(result.svg, /^<svg /);
+    assert.match(result.svg, /测试服/);
+    assert.match(result.markdown, /玩家：2\/20/);
+    assert.equal(result.error, '');
+  } finally {
+    mock.close();
+  }
+});
+
 test('execute() queries a mock server and returns the strict shape', async () => {
   const mock = await startMockServer();
   try {

@@ -1,7 +1,7 @@
 {
   "name": "dsh-mc-status",
-  "version": "0.2.0",
-  "description": "dsh-mc-status — a DeepSeek Harness tool plugin: ask the agent for any Minecraft Java or Bedrock server's live status (online, version, MOTD, players, latency). Java via Server List Ping, Bedrock via RakNet Unconnected Ping.",
+  "version": "0.3.0",
+  "description": "dsh-mc-status — a DeepSeek Harness tool plugin: ask the agent for any Minecraft Java or Bedrock server's live status (online, version, MOTD, players, latency) and render a shareable SVG status card. Java via Server List Ping, Bedrock via RakNet Unconnected Ping.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

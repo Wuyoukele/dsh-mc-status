@@ -54,6 +54,10 @@ dsh plugin --profile web add github:Wuyoukele/dsh-mc-status
 
 注意：新版 Bedrock（26.50+）部分服务器只走 NetherNet（WebRTC 信令），这类服务器不回 RakNet ping，会报 `timeout`——这是协议边界，不是插件出错。
 
+### 状态卡片（v0.3.0）
+
+想把服务器状态发到群里或论坛时，让模型调用 `mc_status_card` 工具：查一次状态，返回一张 640×180 的 SVG 状态卡片源码（可存为 `.svg` 文件分享）和一份可直接粘贴的 Markdown 摘要。参数：`host`（必填）、`edition`（`java` 默认 / `bedrock`）、`port`、`timeoutMs`、`title`（卡片标题，默认用服务器地址）。卡片里所有外部文本（MOTD、标题）都做了 XML 转义，恶意 MOTD 注入不了标记。
+
 ## 它是怎么工作的
 
 - 走 Minecraft 的 **Server List Ping** 协议（公开规范）：握手 → 状态请求 → ping/pong，全程纯 TCP，不需要任何账号或密钥。
@@ -72,7 +76,7 @@ dsh plugin --profile web add github:Wuyoukele/dsh-mc-status
 ```sh
 pnpm install
 pnpm run build        # tsc → dist/index.js（纯 ESM）
-pnpm test             # 21 个测试：Java 协议、Bedrock RakNet、mock 服务器、插件接线
+pnpm test             # 29 个测试：Java 协议、Bedrock RakNet、状态卡片、mock 服务器、插件接线
 ```
 
 测试不依赖真实服务器和任何 API key：用讲 SLP 协议的 mock 服务器做端到端验证（在线/离线/超时/坏响应/输入校验全覆盖），再用桩 ctx 验证插件加载与工具注册。
